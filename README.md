@@ -57,7 +57,7 @@ Por que Cloud Run: a política da organização **não permite gerar chave JSON*
 Cloud Run a service account fica anexada ao serviço e o app pega a credencial sozinho (ADC), sem
 nenhuma chave. Nada muda no código entre local e produção.
 
-Arquivos do deploy: `Dockerfile` (build do Next em modo standalone, roda como usuário sem
+Arquivos do deploy: `Dockerfile.farol_hiring` (build do Next em modo standalone, roda como usuário sem
 privilégio), `.dockerignore` e `.gcloudignore` (segredos e `node_modules` nunca sobem).
 
 Região: **`us-central1`**, a mesma dos datasets `greenhouse_*`.
@@ -132,8 +132,11 @@ gcloud run deploy farol-hiring --source . --project=$PROJETO --region=us-central
   --set-secrets=AUTH_GOOGLE_SECRET=farol-auth-google-secret:latest,AUTH_SECRET=farol-auth-secret:latest
 ```
 
-O `--source .` manda o código para o Cloud Build, que usa o `Dockerfile` e publica a imagem no
-Artifact Registry. No fim aparece a URL `https://farol-hiring-<hash>.us-central1.run.app`.
+O `--source .` manda o código para o Cloud Build e publica a imagem no Artifact Registry.
+**Atenção:** o `--source .` só usa um arquivo chamado exatamente `Dockerfile`; com o
+`Dockerfile.farol_hiring` ele cairia nos buildpacks. Builde a imagem apontando o arquivo
+(`docker build -f Dockerfile.farol_hiring .` ou o gatilho do Cloud Build com esse caminho) e faça
+`gcloud run deploy ... --image=<imagem>` com as mesmas flags. No fim aparece a URL `https://farol-hiring-<hash>.us-central1.run.app`.
 
 ### 4. Uma vez: redirect do login
 
@@ -149,7 +152,7 @@ No client OAuth, adicione o redirect URI `https://<url-do-cloud-run>/api/auth/ca
 - **Cold start**: com `--min-instances=0` o serviço dorme sem uso e o primeiro acesso demora alguns
   segundos a mais. `--min-instances=1` evita isso, com custo de uma instância sempre ligada.
 - **Deploy automático** a cada push: Cloud Build → Gatilhos → conectar o repositório GitHub, com
-  "Dockerfile" e o mesmo comando de deploy, ou rodar o passo 3 manualmente.
+  "Dockerfile" apontando para `Dockerfile.farol_hiring` e o mesmo comando de deploy, ou rodar o passo 3 manualmente.
 - O cache de 30 min é por instância (memória/disco do container), o que basta para este volume.
 
 ## Deploy na Vercel (alternativa)
