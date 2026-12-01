@@ -60,22 +60,49 @@ nenhuma chave. Nada muda no código entre local e produção.
 Arquivos do deploy: `Dockerfile` (build do Next em modo standalone, roda como usuário sem
 privilégio), `.dockerignore` e `.gcloudignore` (segredos e `node_modules` nunca sobem).
 
-Região: **`us-central1`**, a mesma do dataset `greenhouse_dev`.
+Região: **`us-central1`**, a mesma dos datasets `greenhouse_*`.
+
+### Ambientes (dev e prod)
+
+O app lê o dataset **`greenhouse_<ENV>`**, pela variável de ambiente `ENV`:
+
+| `ENV` | Dataset lido | Uso |
+|---|---|---|
+| `dev` (padrão) | `br-in-dataplatform.greenhouse_dev` | homologação e desenvolvimento local |
+| `prod` | `br-in-dataplatform.greenhouse_prod` | produção |
+
+A mesma imagem sobe como dois serviços (ex.: `farol-hiring-app-dev` com `ENV=dev` e
+`farol-hiring-app` com `ENV=prod`). Tudo sai desse dataset: as duas views, as tabelas de origem e a
+allowlist `greenhouse_dash_access`. Para um nome fora do padrão, `BQ_DATASET` (nome completo) ganha de `ENV`.
+
+**As views precisam existir no dataset do ambiente.** O SQL delas está em `sql/`, com os marcadores
+`{{PROJETO}}` e `{{DATASET}}`, e o script troca e cria:
+
+```bash
+scripts/criar-views.sh prod             # cria/atualiza vw_farol_base e vw_farol_demanda em greenhouse_prod
+scripts/criar-views.sh prod --qa        # idem, e roda as queries de QA
+scripts/criar-views.sh prod --dry-run   # só mostra o SQL gerado
+```
+
+Rode de novo sempre que o SQL das views mudar. A fonte original é a pasta `sql/` do repo do
+Streamlit (`Farol-Hiring`); ao mudar uma regra lá, traga para cá trocando `br-in-dataplatform` por
+`{{PROJETO}}` e `greenhouse_dev` por `{{DATASET}}`.
 
 ### 1. Uma vez: service account do app (sem chave)
 
 ```bash
 PROJETO=br-in-dataplatform
+DATASET=greenhouse_prod     # greenhouse_<ENV> do serviço
 SA=farol-hiring-web@$PROJETO.iam.gserviceaccount.com
 
 gcloud iam service-accounts create farol-hiring-web --project=$PROJETO \
   --display-name="Farol de Hiring (Cloud Run)"
 
 # leitura do dataset inteiro (a allowlist mora nele) e permissão de rodar query
-bq add-iam-policy-binding --member=serviceAccount:$SA --role=roles/bigquery.dataViewer $PROJETO:greenhouse_dev
+bq add-iam-policy-binding --member=serviceAccount:$SA --role=roles/bigquery.dataViewer $PROJETO:$DATASET
 gcloud projects add-iam-policy-binding $PROJETO --member=serviceAccount:$SA --role=roles/bigquery.jobUser
-# as tabelas de demanda são externas, lidas do bucket
-gcloud storage buckets add-iam-policy-binding gs://idp-bucket-dev --member=serviceAccount:$SA --role=roles/storage.objectViewer
+# só em dev: lá as tabelas de demanda são externas, lidas do bucket (em prod são tabelas normais)
+# gcloud storage buckets add-iam-policy-binding gs://idp-bucket-dev --member=serviceAccount:$SA --role=roles/storage.objectViewer
 ```
 
 ### 2. Uma vez: segredos do login no Secret Manager
@@ -101,7 +128,7 @@ da Web", tela de consentimento **Interna**) não é chave de service account: a 
 gcloud run deploy farol-hiring --source . --project=$PROJETO --region=us-central1 \
   --service-account=$SA --allow-unauthenticated \
   --memory=1Gi --cpu=1 --min-instances=0 --max-instances=3 \
-  --set-env-vars=AUTH_GOOGLE_ID=<client id>,AUTH_GOOGLE_HD=artefact.com \
+  --set-env-vars=ENV=prod,AUTH_GOOGLE_ID=<client id>,AUTH_GOOGLE_HD=artefact.com \
   --set-secrets=AUTH_GOOGLE_SECRET=farol-auth-google-secret:latest,AUTH_SECRET=farol-auth-secret:latest
 ```
 
@@ -146,16 +173,16 @@ política da organização não permite.
 
 Mesmas roles do Streamlit, para qualquer hospedagem (comandos do Cloud Run acima):
 
-- `roles/bigquery.dataViewer` no **dataset** `greenhouse_dev` (não recortado nas views: a allowlist mora lá);
+- `roles/bigquery.dataViewer` no **dataset** do ambiente, `greenhouse_<ENV>` (não recortado nas views: a allowlist mora lá);
 - `roles/bigquery.jobUser` no projeto `br-in-dataplatform`;
-- `roles/storage.objectViewer` no bucket `gs://idp-bucket-dev` (as tabelas de demanda são externas).
+- só em dev: `roles/storage.objectViewer` no bucket `gs://idp-bucket-dev` (lá as tabelas de demanda são externas; em prod são tabelas normais).
 
 A Storage Read API não é mais necessária: o resultado já vem agregado.
 
 ## Autenticação e acesso
 
 - **Autenticação**: Google via Auth.js. O app nunca vê senha.
-- **Autorização**: e-mail (normalizado) presente em `br-in-dataplatform.greenhouse_dev.greenhouse_dash_access`.
+- **Autorização**: e-mail (normalizado) presente em `br-in-dataplatform.greenhouse_<ENV>.greenhouse_dash_access`.
   Checada no login **e a cada carregamento de página**, com cache de 60 s: remover alguém da tabela vale no
   minuto seguinte, não só quando a sessão (8 h) expirar.
 - **Fail closed**: se a allowlist não puder ser lida, ninguém entra, com uma tela que explica que a

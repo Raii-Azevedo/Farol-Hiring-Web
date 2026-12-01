@@ -93,10 +93,11 @@ Isso cria uma revisão nova; não precisa rebuildar a imagem.
 ## 5. Liberar quem pode ver
 
 O login só diz **quem** é a pessoa. Quem **pode ver** está na tabela
-`br-in-dataplatform.greenhouse_dev.greenhouse_dash_access` (a mesma do Streamlit):
+`br-in-dataplatform.greenhouse_<ENV>.greenhouse_dash_access`, no dataset do ambiente do serviço
+(em dev é a mesma do Streamlit; em prod, a `greenhouse_prod` precisa ter a sua):
 
 ```sql
-INSERT INTO `br-in-dataplatform.greenhouse_dev.greenhouse_dash_access` (email, role)
+INSERT INTO `br-in-dataplatform.greenhouse_prod.greenhouse_dash_access` (email, role)
 VALUES ('nome.sobrenome@artefact.com', 'viewer');
 ```
 

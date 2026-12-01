@@ -5,7 +5,7 @@ type Props =
   | { tipo: "negado"; email: string }
   | { tipo: "indisponivel"; detalhe: string }
   | { tipo: "sem-config" }
-  | { tipo: "erro-dados"; detalhe: string };
+  | { tipo: "erro-dados"; detalhe: string; dataset: string };
 
 function GoogleIcon() {
   return (
@@ -90,8 +90,8 @@ export function Gate(props: Props) {
               <div className="card-title">Login não configurado</div>
               <p className="kpi-note" style={{ margin: 0 }}>
                 Este ambiente está em produção sem <code>AUTH_GOOGLE_ID</code> e <code>AUTH_GOOGLE_SECRET</code>. Por
-                segurança o Farol não abre em modo aberto fora do desenvolvimento local. Configure as variáveis na
-                Vercel (ver README).
+                segurança o Farol não abre em modo aberto fora do desenvolvimento local. Configure as variáveis no
+                serviço do Cloud Run (ver docs/configurar-login-google.md).
               </p>
             </div>
           )}
@@ -100,9 +100,10 @@ export function Gate(props: Props) {
             <div className="card">
               <div className="card-title">Não consegui ler as views do BigQuery</div>
               <p className="kpi-note" style={{ margin: 0 }}>
-                Normalmente é credencial ausente (local: <code>gcloud auth application-default login</code>; na
-                Vercel: <code>GCP_SERVICE_ACCOUNT_JSON</code>), falta de permissão de leitura no dataset, ou as views
-                ainda não foram criadas.
+                Normalmente é credencial ausente (local: <code>gcloud auth application-default login</code>), falta
+                de permissão no dataset <code>{props.dataset}</code> (a service account precisa de BigQuery Data
+                Viewer nele e Job User no projeto), ou as views ainda não foram criadas nesse ambiente
+                (<code>scripts/criar-views.sh &lt;env&gt;</code>).
               </p>
               <p className="caption" style={{ opacity: 0.75, wordBreak: "break-word" }}>Detalhe: {props.detalhe}</p>
             </div>

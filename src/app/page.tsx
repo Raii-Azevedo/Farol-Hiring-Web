@@ -1,5 +1,6 @@
 import { verificarAcesso } from "@/lib/acesso";
 import { loadDashboard } from "@/lib/data";
+import { DATASET, PROJETO } from "@/lib/bq";
 import { Gate } from "@/components/Gate";
 import { App } from "@/components/App";
 
@@ -22,6 +23,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const data = await loadDashboard();
     return <App data={data} usuario={acesso.usuario} />;
   } catch (e) {
-    return <Gate tipo="erro-dados" detalhe={e instanceof Error ? e.message : String(e)} />;
+    return <Gate tipo="erro-dados" dataset={`${PROJETO}.${DATASET}`} detalhe={e instanceof Error ? e.message : String(e)} />;
   }
 }
